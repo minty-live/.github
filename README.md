@@ -1,10 +1,10 @@
-# minty-oliveandvine/.github
+# minty-live/.github
 
 The shared CI for every Minty repo. Each repo's own `.github/workflows/ci.yml` is about a dozen
 lines that call one of the workflows here, so fixing CI for all of them is one change in one
 place.
 
-Part 3 step 1 of [Minty's modernisation plan](https://github.com/minty-oliveandvine/Minty/blob/development/docs/modernisation/modernisation_plan.md).
+Part 3 step 1 of [Minty's modernisation plan](https://github.com/minty-live/Minty/blob/development/docs/modernisation/modernisation_plan.md).
 
 ## Why this repo is public
 
@@ -13,14 +13,14 @@ A public repository cannot call a reusable workflow that lives in a private one,
 `.github` could therefore only serve half the estate. Nothing but workflow YAML lives here;
 every secret stays in the repo that calls it, named explicitly (never `secrets: inherit`).
 
-`minty-oliveandvine` is a **user account, not an organisation**. So there are no org-level
+`minty-live` is a **user account, not an organisation**. So there are no org-level
 secrets to inherit (the one shared `SECRET_KEY` comes from `minty-infra`) and no workflow
 templates. Reusable workflows work the same either way.
 
 ## Callers pin a tag, never `@main`
 
 ```yaml
-uses: minty-oliveandvine/.github/.github/workflows/next-web.yml@v1
+uses: minty-live/.github/.github/workflows/next-web.yml@v1
 ```
 
 `@main` would deploy a change to this repo straight into eight others with no run in between.
@@ -55,7 +55,7 @@ TypeScript package appears, this becomes `ts-package.yml` here and both call it.
 
 | Secret | Notes |
 |---|---|
-| `MINTY_READ_TOKEN` | fine-grained PAT, read on the **contents** of `minty-oliveandvine/Minty` only |
+| `MINTY_READ_TOKEN` | fine-grained PAT, read on the **contents** of `minty-live/Minty` only |
 
 The Postgres pass is the one that catches a `shared_models` mirror drifting from the real
 schema. It needs Minty checked out beside the caller, because all three repos' `conftest.py`

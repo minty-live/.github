@@ -17,7 +17,7 @@
 # token is needed either.
 #
 # Called from minty-accounts-api (.github/workflows/e2e.yml):
-#   uses: minty-oliveandvine/.github/.github/workflows/stack-e2e.yml@v1
+#   uses: minty-live/.github/.github/workflows/stack-e2e.yml@v1
 # Any other caller (Minty's old e2e.yml) gets the same stack, with minty-accounts-api at `ref`.
 name: stack-e2e
 
@@ -86,50 +86,50 @@ jobs:
       - name: minty-accounts-api (the stack, the seed and the token issuer)
         uses: actions/checkout@v7
         with:
-          repository: minty-oliveandvine/minty-accounts-api
+          repository: minty-live/minty-accounts-api
           # The caller's own commit when accounts-api is the caller; any other caller gets `ref`.
-          ref: ${{ github.repository == 'minty-oliveandvine/minty-accounts-api' && github.sha || inputs.ref }}
+          ref: ${{ github.repository == 'minty-live/minty-accounts-api' && github.sha || inputs.ref }}
           path: minty-accounts-api
 
       - name: minty-subscription-api
         uses: actions/checkout@v7
         with:
-          repository: minty-oliveandvine/minty-subscription-api
+          repository: minty-live/minty-subscription-api
           ref: ${{ inputs.ref }}
           path: minty-subscription-api
 
       - name: minty-payment-request-api
         uses: actions/checkout@v7
         with:
-          repository: minty-oliveandvine/minty-payment-request-api
+          repository: minty-live/minty-payment-request-api
           ref: ${{ inputs.ref }}
           path: minty-payment-request-api
 
       - name: minty-onboarding-api
         uses: actions/checkout@v7
         with:
-          repository: minty-oliveandvine/minty-onboarding-api
+          repository: minty-live/minty-onboarding-api
           ref: ${{ inputs.ref }}
           path: minty-onboarding-api
 
       - name: minty-web
         uses: actions/checkout@v7
         with:
-          repository: minty-oliveandvine/minty-web
+          repository: minty-live/minty-web
           ref: ${{ inputs.ref }}
           path: minty-web
 
       - name: minty-payment-request-web
         uses: actions/checkout@v7
         with:
-          repository: minty-oliveandvine/minty-payment-request-web
+          repository: minty-live/minty-payment-request-web
           ref: ${{ inputs.ref }}
           path: minty-payment-request-web
 
       - name: minty-onboarding-web
         uses: actions/checkout@v7
         with:
-          repository: minty-oliveandvine/minty-onboarding-web
+          repository: minty-live/minty-onboarding-web
           ref: ${{ inputs.ref }}
           path: minty-onboarding-web
 
@@ -140,7 +140,7 @@ jobs:
       - name: the suite's specs
         uses: actions/checkout@v7
         with:
-          repository: minty-oliveandvine/${{ inputs.suite }}
+          repository: minty-live/${{ inputs.suite }}
           ref: ${{ inputs.ref }}
           path: specs/${{ inputs.suite }}
 

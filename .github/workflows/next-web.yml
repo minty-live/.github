@@ -9,7 +9,7 @@
 # skips because a script was renamed is worse than no check.
 #
 # Callers pin a tag, never @main:
-#   uses: minty-oliveandvine/.github/.github/workflows/next-web.yml@v1
+#   uses: minty-live/.github/.github/workflows/next-web.yml@v1
 name: next-web
 
 on:

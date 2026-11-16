@@ -10,7 +10,7 @@
 # out beside it - only for those.
 #
 # Callers pin a tag, never @main:
-#   uses: minty-oliveandvine/.github/.github/workflows/python-api.yml@v1
+#   uses: minty-live/.github/.github/workflows/python-api.yml@v1
 name: python-api
 
 on:
@@ -29,7 +29,7 @@ on:
     secrets:
       MINTY_READ_TOKEN:
         description: >-
-          No longer used: minty-oliveandvine/Minty is public as of 2026-10-09, so the checkout
+          No longer used: minty-live/Minty is public as of 2026-10-09, so the checkout
           below authenticates with nothing. Kept declared, and OPTIONAL, only so the callers that
           still pass it keep validating - a caller passing an undeclared secret is a hard error.
           Drop it from the three API repos' ci.yml, then delete this block.
@@ -78,7 +78,7 @@ jobs:
           WANT: ${{ github.base_ref || github.ref_name }}
         run: |
           set +e
-          git ls-remote --exit-code --heads https://github.com/minty-oliveandvine/Minty.git "refs/heads/$WANT" >/dev/null
+          git ls-remote --exit-code --heads https://github.com/minty-live/Minty.git "refs/heads/$WANT" >/dev/null
           rc=$?
           set -e
           case $rc in
@@ -90,7 +90,7 @@ jobs:
       - uses: actions/checkout@v7
         if: steps.harness.outputs.from == 'minty'
         with:
-          repository: minty-oliveandvine/Minty
+          repository: minty-live/Minty
           ref: ${{ steps.minty.outputs.ref }}
           path: Minty
           sparse-checkout: |

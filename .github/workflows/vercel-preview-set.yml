@@ -23,7 +23,7 @@
 # GITHUB_TOKEN reads the other three, and the comment goes only on this repo's pull request.
 #
 # Callers pin a tag, never @main:
-#   uses: minty-oliveandvine/.github/.github/workflows/vercel-preview-set.yml@v1
+#   uses: minty-live/.github/.github/workflows/vercel-preview-set.yml@v1
 name: vercel-preview-set
 
 on:
