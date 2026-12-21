@@ -129,3 +129,29 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres?schema=pettycash_alt
           SCHEMA_NAME_TEST: ${{ inputs.schema-name-test }}
         run: pytest -q "$SCHEMA_NAME_TEST"
+
+  # Pull requests into `main` come only from `development` (owner, 2026-12-21). Required by each
+  # repo's "protect main" ruleset (minty-infra/github.tf). It always runs and passes at once on
+  # anything else: a job skipped by `if:` reports "skipped", which GitHub counts as passed.
+  # Caveat: a pull request opened elsewhere and later retargeted to main keeps its old result
+  # (callers trigger on opened/synchronize/reopened, not edited) - push a commit to re-run it.
+  main-from-development:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pull requests into main come only from development
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$EVENT" = "pull_request" ] && [ "$BASE" = "main" ]; then
+            if [ "$HEAD" != "development" ] || [ "$HEAD_REPO" != "$REPO" ]; then
+              echo "::error::Pull requests into main come only from development; this one is from ${HEAD_REPO}:${HEAD}."
+              exit 1
+            fi
+            echo "From development: allowed."
+          else
+            echo "Not a pull request into main: nothing to check."
+          fi
