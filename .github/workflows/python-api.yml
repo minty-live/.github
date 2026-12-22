@@ -1,13 +1,11 @@
 # The three Django APIs: ruff, then pytest twice - once on SQLite (the service's own logic),
-# once on a Postgres built from Minty's docs/schema/01_schema_rebased.sql (do the mirrors still
+# once on a Postgres built from minty-db's 01_schema_rebased.sql (do the mirrors still
 # match the real schema?). Lifted from minty-subscription-api's day-one workflow, which is where
 # both passes were worked out.
 #
-# The Postgres pass builds its database from the schema file. A branch that pins minty-db
-# (requirements.txt: `minty-db @ ...`; every API's main/development since 2026-11-03) gets it from
-# that package (minty_db.testing.pg) and needs no Minty checkout. Any other branch (the APIs'
-# `redesign`) still loads Minty/tests/pg_harness.py by path from MINTY_REPO, so Minty is checked
-# out beside it - only for those.
+# The Postgres pass builds its database from minty-db's packaged schema (minty_db.testing.pg): the
+# branch must pin minty-db (requirements.txt: `minty-db @ ...`). Minty is no longer checked out
+# (2026-12-22).
 #
 # Callers pin a tag, never @main:
 #   uses: minty-live/.github/.github/workflows/python-api.yml@v1
@@ -29,8 +27,8 @@ on:
     secrets:
       MINTY_READ_TOKEN:
         description: >-
-          No longer used: minty-live/Minty is public as of 2026-10-09, so the checkout
-          below authenticates with nothing. Kept declared, and OPTIONAL, only so the callers that
+          No longer used: Minty is not checked out any more (2026-12-22; it was public from
+          2026-10-09, so the checkout needed no token). Kept declared, and OPTIONAL, only so the callers that
           still pass it keep validating - a caller passing an undeclared secret is a hard error.
           Drop it from the three API repos' ci.yml, then delete this block.
         required: false
@@ -49,55 +47,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Where the test database comes from: minty-db when the branch pins it, else Minty's harness.
-      - name: Test database source
-        id: harness
+      # The test database comes from minty-db (minty_db.testing.pg), so the branch must pin it.
+      # Minty's own harness (Minty/tests/pg_harness.py, checked out beside the repo) was the fallback
+      # for a branch without the pin; removed 2026-12-22 (Minty is retired and no API branch lacks it).
+      - name: minty-db pinned
         run: |
-          if grep -qE '^minty-db @ ' requirements.txt; then
-            echo "from=minty-db" >> "$GITHUB_OUTPUT"
-            echo "requirements.txt pins minty-db: the test database comes from it; no Minty checkout."
-          else
-            echo "from=minty" >> "$GITHUB_OUTPUT"
-            echo "No minty-db pin: Minty is checked out for tests/pg_harness.py."
+          if ! grep -qE '^minty-db @ ' requirements.txt; then
+            echo "::error::requirements.txt does not pin minty-db; the Postgres test pass needs minty_db.testing.pg."
+            exit 1
           fi
-
-      # The Postgres test mode (without minty-db) loads Minty/tests/pg_harness.py and builds the schema from
-      # Minty/docs/schema/01_schema_rebased.sql - so Minty is checked out beside this repo.
-      # No token: Minty is public as of 2026-10-09, the same reason flask-app.yml needs none.
-      # There used to be a guard step here refusing an empty MINTY_READ_TOKEN; it was the first
-      # thing this workflow ever ran, and it failed every run because no API repo had the secret.
-      # Minty's branch follows the caller's (a PR's base, else the pushed branch): with no ref the
-      # checkout took Minty's default branch, main, so an API on development was tested against a
-      # schema it had already moved past (payer_user_id NOT NULL, 2026-10-12).
-      # A branch Minty does not have (the app repos' `redesign`, 2026-10-28) takes Minty's main.
-      # The harness loads services/app_runtime/env.py by path (stdlib only), so it comes too.
-      - name: Minty branch
-        id: minty
-        if: steps.harness.outputs.from == 'minty'
-        env:
-          WANT: ${{ github.base_ref || github.ref_name }}
-        run: |
-          set +e
-          git ls-remote --exit-code --heads https://github.com/minty-live/Minty.git "refs/heads/$WANT" >/dev/null
-          rc=$?
-          set -e
-          case $rc in
-            0) ref=$WANT ;;
-            2) ref=main; echo "Minty has no branch '$WANT'; using main." ;;
-            *) echo "::error::git ls-remote on Minty failed (exit $rc)"; exit 1 ;;
-          esac
-          echo "ref=$ref" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v7
-        if: steps.harness.outputs.from == 'minty'
-        with:
-          repository: minty-live/Minty
-          ref: ${{ steps.minty.outputs.ref }}
-          path: Minty
-          sparse-checkout: |
-            tests/pg_harness.py
-            services/app_runtime/env.py
-            docs/schema/01_schema_rebased.sql
-          sparse-checkout-cone-mode: false
 
       - uses: actions/setup-python@v7
         with:
@@ -117,7 +75,6 @@ jobs:
           MINTY_TEST_PG_URI: postgresql://postgres:postgres@localhost:5432/postgres
           # A database of its own per run, never the shared default name.
           MINTY_TEST_PG_DBNAME: ci_${{ github.run_id }}_${{ github.run_attempt }}
-          MINTY_REPO: ${{ github.workspace }}/Minty
           PG_BIN: /usr/bin
         run: |
           sudo apt-get install -y --no-install-recommends postgresql-client
