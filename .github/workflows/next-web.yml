@@ -117,15 +117,19 @@ jobs:
         if: inputs.e2e
         run: npm run test:e2e
 
-  # Pull requests into `main` come only from `development` (owner, 2026-12-21). Required by each
-  # repo's "protect main" ruleset (minty-infra/github.tf). It always runs and passes at once on
-  # anything else: a job skipped by `if:` reports "skipped", which GitHub counts as passed.
+  # Where a pull request into `main` may come from (the user, 2026-12-22; was "only from
+  # `development`", owner 2026-12-21): the repo's MintyPrestaging fork's `main` (the nine Minty
+  # apps: a release is a PR from the fork's main into live main) or the repo's own `development`
+  # (minty-www, which keeps its development on live). The job keeps its old name so the required
+  # context "check / main-from-development" in each repo's ruleset (minty-infra/github.tf) holds.
+  # It always runs and passes at once on anything else: a job skipped by `if:` reports "skipped",
+  # which GitHub counts as passed.
   # Caveat: a pull request opened elsewhere and later retargeted to main keeps its old result
   # (callers trigger on opened/synchronize/reopened, not edited) - push a commit to re-run it.
   main-from-development:
     runs-on: ubuntu-latest
     steps:
-      - name: Pull requests into main come only from development
+      - name: Pull requests into main come only from the prestaging fork's main or development
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.base_ref }}
@@ -134,11 +138,15 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           if [ "$EVENT" = "pull_request" ] && [ "$BASE" = "main" ]; then
-            if [ "$HEAD" != "development" ] || [ "$HEAD_REPO" != "$REPO" ]; then
-              echo "::error::Pull requests into main come only from development; this one is from ${HEAD_REPO}:${HEAD}."
+            FORK="MintyPrestaging/${REPO#*/}"
+            if [ "$HEAD_REPO" = "$FORK" ] && [ "$HEAD" = "main" ]; then
+              echo "From ${FORK}:main: allowed."
+            elif [ "$HEAD_REPO" = "$REPO" ] && [ "$HEAD" = "development" ]; then
+              echo "From development: allowed."
+            else
+              echo "::error::Pull requests into main come only from ${FORK}:main or ${REPO}:development; this one is from ${HEAD_REPO}:${HEAD}."
               exit 1
             fi
-            echo "From development: allowed."
           else
             echo "Not a pull request into main: nothing to check."
           fi
