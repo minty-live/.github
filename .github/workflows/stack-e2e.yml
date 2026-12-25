@@ -14,7 +14,9 @@
 # across services, which is all that matters), the Xero client and the sender are placeholders,
 # S3_URL falls back to compose's dummy, Stripe and SMTP stay unset, and E2E_XERO stays off - so
 # nothing reaches a real Xero org or a real mailbox. Every repo checked out is public, so no
-# token is needed either.
+# token is needed either. Every repo is checked out from the calling repo's OWNER
+# (github.repository_owner, 2026-12-25): MintyPrestaging's forks when the fork calls, minty-live's
+# repos when live does.
 #
 # Called from minty-accounts-api (.github/workflows/e2e.yml):
 #   uses: minty-live/.github/.github/workflows/stack-e2e.yml@v1
@@ -25,13 +27,14 @@ on:
   workflow_call:
     inputs:
       suite:
-        description: "Whose specs to run: minty-web or minty-payment-request-web."
+        description: "Whose specs to run: minty-web, minty-payment-request-web or minty-onboarding-web."
         type: string
         required: true
       ref:
         description: >-
-          The branch of the OTHER six repos. minty-accounts-api uses the caller's own commit when
-          it is the caller, else this branch too.
+          The branch of the OTHER six repos, under the calling repo's owner. minty-accounts-api
+          uses the caller's own commit when it is the caller, else this branch too. On minty-live
+          the app repos have only `main`.
         type: string
         default: development
       spec:
@@ -64,21 +67,14 @@ jobs:
       - name: the suite is one this job can seed
         run: |
           case "$SUITE" in
-            minty-web|minty-payment-request-web) ;;
+            minty-web|minty-payment-request-web|minty-onboarding-web) ;;
             Minty)
               echo "::error::Minty has no Playwright suite: its specs went with Flask's HTML frontend"
               echo "::error::(2026-10-20), and Flask is not in the stack since the Flask retirement."
               exit 1
               ;;
-            minty-onboarding-web)
-              echo "::error::minty-onboarding-web's walk/resume specs need a disposable entity in"
-              echo "::error::onboarding status (E2E_ENTITY_ID), which minty-accounts-api's"
-              echo "::error::scripts/e2e_seed.py does not create yet. Add that to the seed before"
-              echo "::error::asking for this suite."
-              exit 1
-              ;;
             *)
-              echo "::error::unknown suite '$SUITE'. One of: minty-web, minty-payment-request-web."
+              echo "::error::unknown suite '$SUITE'. One of: minty-web, minty-payment-request-web, minty-onboarding-web."
               exit 1
               ;;
           esac
@@ -86,50 +82,53 @@ jobs:
       - name: minty-accounts-api (the stack, the seed and the token issuer)
         uses: actions/checkout@v7
         with:
-          repository: minty-live/minty-accounts-api
+          repository: ${{ github.repository_owner }}/minty-accounts-api
           # The caller's own commit when accounts-api is the caller; any other caller gets `ref`.
-          ref: ${{ github.repository == 'minty-live/minty-accounts-api' && github.sha || inputs.ref }}
+          # Every checkout is from the CALLER's owner: a run from the MintyPrestaging fork tests
+          # the forks (where the work is), a run on minty-live tests live (whose app repos have
+          # only `main` since 2026-12-22, so pass ref: main there).
+          ref: ${{ github.repository == format('{0}/minty-accounts-api', github.repository_owner) && github.sha || inputs.ref }}
           path: minty-accounts-api
 
       - name: minty-subscription-api
         uses: actions/checkout@v7
         with:
-          repository: minty-live/minty-subscription-api
+          repository: ${{ github.repository_owner }}/minty-subscription-api
           ref: ${{ inputs.ref }}
           path: minty-subscription-api
 
       - name: minty-payment-request-api
         uses: actions/checkout@v7
         with:
-          repository: minty-live/minty-payment-request-api
+          repository: ${{ github.repository_owner }}/minty-payment-request-api
           ref: ${{ inputs.ref }}
           path: minty-payment-request-api
 
       - name: minty-onboarding-api
         uses: actions/checkout@v7
         with:
-          repository: minty-live/minty-onboarding-api
+          repository: ${{ github.repository_owner }}/minty-onboarding-api
           ref: ${{ inputs.ref }}
           path: minty-onboarding-api
 
       - name: minty-web
         uses: actions/checkout@v7
         with:
-          repository: minty-live/minty-web
+          repository: ${{ github.repository_owner }}/minty-web
           ref: ${{ inputs.ref }}
           path: minty-web
 
       - name: minty-payment-request-web
         uses: actions/checkout@v7
         with:
-          repository: minty-live/minty-payment-request-web
+          repository: ${{ github.repository_owner }}/minty-payment-request-web
           ref: ${{ inputs.ref }}
           path: minty-payment-request-web
 
       - name: minty-onboarding-web
         uses: actions/checkout@v7
         with:
-          repository: minty-live/minty-onboarding-web
+          repository: ${{ github.repository_owner }}/minty-onboarding-web
           ref: ${{ inputs.ref }}
           path: minty-onboarding-web
 
@@ -140,7 +139,7 @@ jobs:
       - name: the suite's specs
         uses: actions/checkout@v7
         with:
-          repository: minty-live/${{ inputs.suite }}
+          repository: ${{ github.repository_owner }}/${{ inputs.suite }}
           ref: ${{ inputs.ref }}
           path: specs/${{ inputs.suite }}
 
@@ -151,12 +150,17 @@ jobs:
       # development and no SMTP_URL, mail is only printed.
       - name: the stack's settings
         run: |
+          # minty-onboarding-web's specs mint their own launch token over the shared key, so the
+          # per-run key is kept, masked, for the e2e step (which hands it to that suite only).
+          secret_key=$(openssl rand -hex 32)
+          echo "::add-mask::$secret_key"
+          echo "STACK_SECRET_KEY=$secret_key" >> "$GITHUB_ENV"
           {
             echo "POSTGRES_DB=$PGDB_"
             echo "POSTGRES_USER=$PGUSER_"
             echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
             echo "DB_SCHEMA=pettycashv3"
-            echo "SECRET_KEY=$(openssl rand -hex 32)"
+            echo "SECRET_KEY=$secret_key"
             echo "APP_ENV=development"
             echo "ALLOWED_HOSTS=*"
             echo "XERO_CLIENT_ID=e2e-no-xero"
@@ -274,6 +278,14 @@ jobs:
           case "$SUITE" in
             minty-web) base=http://localhost:3000 ;;
             minty-payment-request-web) base=http://localhost:3020 ;;
+            minty-onboarding-web)
+              base=http://localhost:3030
+              # The seed's disposable company mid-wizard (walk.spec FINALIZES it), and the
+              # account that holds the Terms the onboarding API asks for.
+              export E2E_JWT_SECRET="$STACK_SECRET_KEY"
+              export E2E_USER_ID="$E2E_MINTY_TERMS_USER"
+              export E2E_ENTITY_ID="$E2E_MINTY_ONBOARDING_ENTITY"
+              ;;
           esac
           export E2E_BASE_URL="$base"
           if [ -n "$SPEC" ]; then
